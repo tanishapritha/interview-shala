@@ -13,7 +13,7 @@ The repository currently contains:
 - A rule-based preparation planner with optional LLM enhancement.
 - Authenticated transcript segment persistence and retrieval for owned practice sessions, with sequence ordering and retry-safe writes.
 
-**Important:** the worker implementation is now present in `apps/worker`, but it must be deployed and configured with LiveKit, Deepgram, Cartesia, OpenRouter, and the matching API worker secret before live interviews can run. The authenticated preparation dashboard can now create a practice session, request a participant token, and join a LiveKit voice room. External provider credentials and worker deployment are still required for a working interviewer conversation. Sessions are still saved without an assessment score until a trusted evaluator is connected. Browser-supplied transcript segments are unverified source material and do not count as evidence.
+**Important:** the worker implementation is now present in `apps/worker`, but it must be deployed and configured with LiveKit, Deepgram, Cartesia, OpenRouter, and the matching API worker secret before live interviews can run. The authenticated preparation dashboard can now create a practice session, request a participant token, and join a LiveKit voice room. External provider credentials and worker deployment are still required for a working interviewer conversation. Completed sessions run a server-side, evidence-grounded transcript evaluator when OpenRouter is configured. Only exact quotes from final LiveKit worker candidate segments can support an assessment; sessions without verifiable evidence are saved without a score. Browser-supplied transcript segments are unverified source material and do not count as evidence.
 
 ## Requirements
 
@@ -66,7 +66,7 @@ See [root .env.example](.env.example) and [API .env.example](apps/api/.env.examp
 
 ## Candidate intelligence data foundation
 
-The database now separates reusable knowledge concepts from project-specific requirements and candidate-specific skill state. Skill proficiency and confidence remain nullable until trusted evidence exists. Transcript segments are ordered per session and evidence records can reference their source segment, session, project, and concept. The current transcript API accepts candidate-supplied segments and labels them `client_supplied`; it supports ordered storage and safe retries, but it is not a trusted LiveKit worker ingestion path. Client-supplied text is not used to generate scores or skill assessments. Verified LiveKit worker ingestion is implemented; evidence extraction and skill aggregation remain separate milestones.
+The database now separates reusable knowledge concepts from project-specific requirements and candidate-specific skill state. Skill proficiency and confidence remain nullable until trusted evidence exists. Transcript segments are ordered per session and evidence records can reference their source segment, session, project, and concept. The current transcript API accepts candidate-supplied segments and labels them `client_supplied`; it supports ordered storage and safe retries, but it is not a trusted LiveKit worker ingestion path. Client-supplied text is not used to generate scores or skill assessments. Verified LiveKit worker ingestion and evidence-grounded transcript assessment are implemented. Each assessment observation must cite an exact quote from a final worker-generated candidate segment; client-supplied text is excluded.
 
 ## LiveKit worker
 
@@ -85,6 +85,14 @@ python -m src.agent dev
 ```
 
 The worker expects API-generated room names in the form `interview-shala-{session-uuid}`. It loads session context from the private API, starts a single interviewer agent, and persists final STT/assistant turns. A successful CI build does not verify external provider credentials, LiveKit Cloud dispatch, or real microphone/audio quality; perform an end-to-end test after deployment.
+
+## Private evaluation export
+
+An authenticated owner can export a completed practice session for local evaluation:
+
+`GET /api/v1/sessions/{session_id}/evaluation-export`
+
+The response includes transcript segment IDs, sequence numbers, speaker, finality, and source provenance, plus the saved assessment. It does not include credentials or profile details. The endpoint enforces normal session ownership and rejects sessions that are not completed. Treat exports as sensitive candidate data: keep them local, do not commit them to Git, and obtain consent before using real interview transcripts in experiments.
 
 ## Database
 

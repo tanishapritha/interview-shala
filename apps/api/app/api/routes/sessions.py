@@ -97,6 +97,84 @@ async def get_session(
     return session_to_response(session)
 
 
+@router.get("/{session_id}/evaluation-export")
+async def export_session_for_evaluation(
+    session_id: UUID,
+    db: DbSession,
+    auth: RequireIdentity,
+) -> dict:
+    """Export one owned, completed session for local/private evaluation.
+
+    Transcript provenance is retained so downstream tools can distinguish
+    trusted worker speech from client-supplied text. No credentials or user
+    profile fields are included.
+    """
+    session = await get_owned_session(db, auth, session_id)
+    if session.status != SessionStatus.COMPLETED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only completed sessions can be exported for evaluation",
+        )
+
+    transcript_result = await db.execute(
+        select(SessionTranscriptSegment)
+        .where(SessionTranscriptSegment.session_id == session_id)
+        .order_by(SessionTranscriptSegment.sequence_number.asc())
+    )
+    segments = transcript_result.scalars().all()
+    skills_result = await db.execute(
+        select(SkillAssessment)
+        .where(SkillAssessment.session_id == session_id)
+        .order_by(SkillAssessment.skill.asc())
+    )
+    skills = skills_result.scalars().all()
+    event_result = await db.execute(
+        select(SessionEvent)
+        .where(
+            SessionEvent.session_id == session_id,
+            SessionEvent.event_type == "session.completed",
+        )
+        .order_by(SessionEvent.created_at.desc())
+        .limit(1)
+    )
+    completed_event = event_result.scalar_one_or_none()
+    event_payload = completed_event.payload if completed_event and completed_event.payload else {}
+
+    return {
+        "schema_version": "interview-shala-evaluation-export/v1",
+        "session": {
+            "id": str(session.id),
+            "project_id": str(session.project_id),
+            "round_type": session.round_type,
+            "status": session.status,
+            "duration_seconds": session.duration_seconds,
+            "questions_completed": session.questions_completed,
+            "score": session.score,
+            "completed_at": session.completed_at.isoformat() if session.completed_at else None,
+            "strengths": session.strengths or [],
+            "improvements": session.improvements or [],
+            "next_action": session.next_action,
+            "evaluation_source": event_payload.get("source", "unknown"),
+        },
+        "skill_scores": [
+            {"skill": skill.skill, "score": skill.score, "max_score": skill.max_score}
+            for skill in skills
+        ],
+        "transcript": [
+            {
+                "segment_id": str(segment.id),
+                "sequence_number": segment.sequence_number,
+                "speaker": segment.speaker,
+                "text": segment.text,
+                "elapsed_ms": segment.elapsed_ms,
+                "is_final": segment.is_final,
+                "source": segment.source,
+            }
+            for segment in segments
+        ],
+    }
+
+
 @router.post("/{session_id}/token", response_model=LiveKitTokenResponse)
 async def issue_livekit_token(
     session_id: UUID,
