@@ -323,9 +323,9 @@ async def ingest_transcript_segments(
 ) -> TranscriptIngestResponse:
     """Persist client-supplied transcript segments idempotently.
 
-    These records are explicitly marked as client supplied and must not be
-    treated as trusted evidence or used for scoring until a verified worker
-    ingestion path is implemented.
+    These records are explicitly marked as client supplied and are kept
+    separate from authenticated LiveKit worker segments. Client-supplied text
+    is not trusted evaluation evidence and is never used for scoring.
     """
     if not body:
         raise HTTPException(status_code=422, detail="At least one transcript segment is required")
