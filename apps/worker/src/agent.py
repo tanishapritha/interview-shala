@@ -153,6 +153,25 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 voice=settings.cartesia_voice_id,
             ),
             vad=silero.VAD.load(),
+            turn_handling={
+                "endpointing": {
+                    "mode": "dynamic",
+                    "min_delay": 0.5,
+                    "max_delay": 2.5,
+                    "alpha": 0.9,
+                },
+                "interruption": {
+                    "enabled": True,
+                    "min_duration": 0.35,
+                    "min_words": 1,
+                    "false_interruption_timeout": 1.5,
+                    "resume_false_interruption": True,
+                },
+                "preemptive_generation": {
+                    "enabled": True,
+                    "max_retries": 2,
+                },
+            },
         )
 
         @session.on("user_input_transcribed")
