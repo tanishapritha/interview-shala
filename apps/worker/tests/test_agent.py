@@ -33,3 +33,43 @@ def test_interview_prompt_uses_session_context_and_safety_rules() -> None:
     assert "Mechanical Design Engineer" in prompt
     assert "Design braking systems." in prompt
     assert "Do not claim to evaluate or score" in prompt
+
+
+def test_interview_prompt_uses_preparation_round_topics_and_question_limit() -> None:
+    prompt = build_instructions(
+        {
+            "company": "Acme",
+            "role": "Backend Engineer",
+            "round_type": "technical",
+            "interview_plan": {
+                "name": "Backend Technical Round",
+                "topics": ["API Design", "Databases", "Concurrency"],
+                "question_count": 5,
+                "description": "Assess backend fundamentals.",
+            },
+        }
+    )
+
+    assert "Backend Technical Round" in prompt
+    assert "API Design" in prompt
+    assert "Databases" in prompt
+    assert "Concurrency" in prompt
+    assert "at most 5 main questions" in prompt
+    assert "Adapt each follow-up to the candidate's actual answer" in prompt
+
+
+def test_interview_prompt_handles_missing_or_invalid_plan_safely() -> None:
+    prompt = build_instructions(
+        {
+            "company": "Acme",
+            "role": "Backend Engineer",
+            "round_type": "technical",
+            "interview_plan": {
+                "topics": "not-a-list",
+                "question_count": -1,
+            },
+        }
+    )
+
+    assert "at most 6 main questions" in prompt
+    assert "Select relevant skills from the role and job description." in prompt
