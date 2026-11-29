@@ -36,8 +36,10 @@ The API's `WORKER_SHARED_SECRET` must match the worker's value. Never expose thi
 
 Only final STT transcripts and committed assistant messages are sent to the private API. A single ordered writer serializes turns and drains its queue before a normal worker shutdown completes. Failed writes are surfaced in worker logs and stop later sequence writes rather than silently creating sequence gaps. The API authenticates the worker using the shared secret, treats exact retries as idempotent, and rejects conflicting content at an existing sequence number. Browser transcript endpoints remain separately labelled `client` and are not trusted evaluation evidence.
 
-This worker does not calculate scores or update skill profiles. Evidence extraction and rubric-based evaluation are later milestones.
+## Post-session evaluation
+
+The worker only captures and persists transcript turns; it does not calculate scores or update skill profiles. After a session is completed, the API can run evidence-grounded evaluation when OpenRouter is configured. Assessment observations must cite exact quotes from final candidate transcript segments written by the trusted LiveKit worker. Client-supplied transcript text is excluded from scoring. If verifiable candidate evidence or the evaluation provider is unavailable, the session remains unassessed rather than receiving an invented score.
 
 ## Deployment
 
-Build from the repository root using `apps/worker/Dockerfile` as the Dockerfile path and set the worker environment variables in the deployment secret manager. Run one worker service for the LiveKit project. Do not deploy the worker until the API has the matching shared secret and is reachable from the worker network.
+Build from the repository root using `apps/worker/Dockerfile` as the Dockerfile path and set the worker environment variables in the deployment secret manager. Run a worker service for the LiveKit project. Do not deploy the worker until the API has the matching shared secret and is reachable from the worker network.
