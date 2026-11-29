@@ -34,9 +34,9 @@ The API's `WORKER_SHARED_SECRET` must match the worker's value. Never expose thi
 
 ## Transcript trust boundary
 
-Only final STT transcripts and committed assistant messages are sent to the private API. A single ordered writer serializes turns and drains its queue before a normal worker shutdown completes. Failed writes are surfaced in worker logs and stop later sequence writes rather than silently creating sequence gaps. The API authenticates the worker using the shared secret, treats exact retries as idempotent, and rejects conflicting content at an existing sequence number. Browser transcript endpoints remain separately labelled `client` and are not trusted evaluation evidence.
+Only final STT transcripts and committed assistant messages are sent to the private API. A single ordered writer serializes turns and drains its queue from a LiveKit job shutdown callback, so the API client remains available for the full room session rather than being closed when the entrypoint returns. Failed writes are surfaced in worker logs and stop later sequence writes rather than silently creating sequence gaps. The API authenticates the worker using the shared secret, treats exact retries as idempotent, and rejects conflicting content at an existing sequence number. Browser transcript endpoints remain separately labelled `client` and are not trusted evaluation evidence.
 
-This worker does not calculate scores or update skill profiles. Evidence extraction and rubric-based evaluation are later milestones.
+The API supplies the selected preparation round's name, focus topics, and target question count to the worker. The interviewer uses this brief to guide topic coverage, contextual follow-ups, and question difficulty while keeping the conversation flow in the LiveKit agent. The worker does not calculate scores or update skill profiles. After a session is completed, the API can run evidence-grounded evaluation when OpenRouter is configured; only exact quotes from final candidate segments written by the trusted LiveKit worker can support an assessment. Client-supplied transcript text is excluded, and sessions without verifiable evidence remain unassessed.
 
 ## Deployment
 
