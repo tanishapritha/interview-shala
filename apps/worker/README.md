@@ -28,7 +28,7 @@ The worker expects room names in the format `interview-shala-{practice-session-u
 
 ## Runtime configuration
 
-The worker uses Deepgram Nova-3 for English-India speech recognition, OpenRouter through the OpenAI-compatible Chat Completions interface for the interviewer model, and Cartesia Sonic 3 for speech synthesis. Silero VAD runs in the worker process.
+The worker uses Deepgram Nova-3 for English-India speech recognition, OpenRouter through the OpenAI-compatible Chat Completions interface for the interviewer model, and Cartesia Sonic 3 for speech synthesis. Silero VAD runs in the worker process. Per-turn timing logs include transcription delay, end-of-turn delay, LLM time to first token, TTS time to first audio, and end-to-end latency when those values are emitted by the installed LiveKit Agents SDK.
 
 The API's `WORKER_SHARED_SECRET` must match the worker's value. Never expose this secret to the browser or commit either environment file.
 
@@ -36,7 +36,7 @@ The API's `WORKER_SHARED_SECRET` must match the worker's value. Never expose thi
 
 Only final STT transcripts and committed assistant messages are sent to the private API. A single ordered writer serializes turns and drains its queue from a LiveKit job shutdown callback, so the API client remains available for the full room session rather than being closed when the entrypoint returns. Failed writes are surfaced in worker logs and stop later sequence writes rather than silently creating sequence gaps. The API authenticates the worker using the shared secret, treats exact retries as idempotent, and rejects conflicting content at an existing sequence number. Browser transcript endpoints remain separately labelled `client` and are not trusted evaluation evidence.
 
-The API supplies the selected preparation round's name, focus topics, and target question count to the worker. The interviewer uses this brief to guide topic coverage, contextual follow-ups, and question difficulty while keeping the conversation flow in the LiveKit agent. The worker does not calculate scores or update skill profiles. After a session is completed, the API can run evidence-grounded evaluation when OpenRouter is configured; only exact quotes from final candidate segments written by the trusted LiveKit worker can support an assessment. Client-supplied transcript text is excluded, and sessions without verifiable evidence remain unassessed.
+The API supplies the selected preparation round's name, focus topics, and target question count to the worker. The interviewer uses this brief to guide topic coverage, contextual follow-ups, and question difficulty while keeping the conversation flow in the LiveKit agent. LiveKit turn handling uses dynamic endpointing, interruption support, false-interruption recovery, and preemptive generation. The SDK can select its adaptive interruption detector when the deployment supports it and otherwise falls back to VAD-based detection. The worker does not calculate scores or update skill profiles. After a session is completed, the API can run evidence-grounded evaluation when OpenRouter is configured; only exact quotes from final candidate segments written by the trusted LiveKit worker can support an assessment. Client-supplied transcript text is excluded, and sessions without verifiable evidence remain unassessed.
 
 ## Deployment
 
