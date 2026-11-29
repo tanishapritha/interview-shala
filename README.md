@@ -7,7 +7,7 @@ Mobile-first interview preparation, with a role-specific roadmap and a voice-pra
 The repository currently contains:
 - A React + Vite frontend with Clerk sign-in and an authenticated preparation-plan entry point.
 - A FastAPI backend with Clerk JWT verification, candidate user records, authenticated project ownership, preparation plans, practice-session records and LiveKit token issuance.
-- A separate LiveKit Agents worker using Deepgram STT, OpenRouter-compatible LLM inference, Cartesia TTS, and Silero VAD. The worker persists final transcript turns through private, shared-secret-authenticated API endpoints.
+- A separate LiveKit Agents worker using Deepgram STT, OpenRouter-compatible LLM inference, Cartesia TTS, and Silero VAD. The worker receives the selected preparation round's focus topics and question target, uses them to guide contextual follow-ups and difficulty, and persists final transcript turns through private, shared-secret-authenticated API endpoints.
 - An authenticated frontend voice room with server-issued LiveKit participant tokens, microphone controls, remote interviewer audio playback, session timer, and explicit session completion.
 - PostgreSQL models and Alembic migrations, including normalized knowledge concepts, project knowledge maps, candidate skill profiles, ordered transcript segments, and evidence records.
 - A rule-based preparation planner with optional LLM enhancement.
@@ -84,7 +84,7 @@ Copy-Item .env.example .env
 python -m src.agent dev
 ```
 
-The worker expects API-generated room names in the form `interview-shala-{session-uuid}`. It loads session context from the private API, starts a single interviewer agent, and persists final STT/assistant turns. A successful CI build does not verify external provider credentials, LiveKit Cloud dispatch, or real microphone/audio quality; perform an end-to-end test after deployment.
+The worker expects API-generated room names in the form `interview-shala-{session-uuid}`. It loads project and selected preparation-round context from the private API, starts a single interviewer agent, and persists final STT/assistant turns. The transcript writer and API client stay alive until the LiveKit job shutdown callback, where queued turns are drained. Per-turn transcription, end-of-turn, LLM first-token, TTS first-audio, and end-to-end latency values are logged when the SDK provides them. A successful CI build does not verify external provider credentials, LiveKit Cloud dispatch, or real microphone/audio quality; perform an end-to-end test after deployment.
 
 ## Private evaluation export
 
