@@ -45,11 +45,11 @@ def build_instructions(context: dict) -> str:
     plan = context.get("interview_plan") or {}
     round_name = str(plan.get("name") or round_type)[:255]
     raw_topics = plan.get("topics") or []
-    topics = [
-        str(topic).strip()[:120]
-        for topic in raw_topics[:12]
-        if isinstance(topic, str) and topic.strip()
-    ] if isinstance(raw_topics, list) else []
+    topics: list[str] = []
+    if isinstance(raw_topics, list):
+        for topic in raw_topics[:12]:
+            if isinstance(topic, str) and topic.strip():
+                topics.append(topic.strip()[:120])
     raw_count = plan.get("question_count")
     question_count = (
         max(1, min(raw_count, 20))
