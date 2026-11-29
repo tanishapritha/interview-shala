@@ -15,6 +15,7 @@ from livekit.agents import (
     ConversationItemAddedEvent,
     UserInputTranscribedEvent,
 )
+from livekit.agents.llm import ChatMessage
 from livekit.plugins import cartesia, deepgram, openai, silero
 
 from src.api_client import InterviewShalaAPI
@@ -162,10 +163,37 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         @session.on("conversation_item_added")
         def on_conversation_item_added(event: ConversationItemAddedEvent) -> None:
             item = event.item
-            if item.role == "assistant" and not item.interrupted:
-                text = item.text_content
-                if text:
-                    enqueue_transcript("interviewer", text)
+            if not isinstance(item, ChatMessage):
+                return
+
+            if item.role == "user":
+                turn_metrics = item.metrics
+                delays = {
+                    key: round(value * 1000, 1)
+                    for key in ("transcription_delay", "end_of_turn_delay")
+                    if isinstance((value := turn_metrics.get(key)), (int, float))
+                }
+                if delays:
+                    logger.info(
+                        "Candidate turn timing",
+                        extra={"session_id": str(session_id), **delays},
+                    )
+
+            if item.role == "assistant":
+                if not item.interrupted and item.text_content:
+                    enqueue_transcript("interviewer", item.text_content)
+
+                turn_metrics = item.metrics
+                latencies = {
+                    key: round(value * 1000, 1)
+                    for key in ("llm_node_ttft", "tts_node_ttfb", "e2e_latency")
+                    if isinstance((value := turn_metrics.get(key)), (int, float))
+                }
+                if latencies:
+                    logger.info(
+                        "Interviewer turn latency",
+                        extra={"session_id": str(session_id), **latencies},
+                    )
 
         @session.on("error")
         def on_session_error(event) -> None:
