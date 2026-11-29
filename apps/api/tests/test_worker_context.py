@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 
 from app.api.routes.worker import get_worker_session
 from app.models.enums import SessionStatus
@@ -108,7 +109,7 @@ async def test_worker_context_rejects_completed_sessions() -> None:
         round=None,
     )
 
-    with pytest.raises(Exception) as error:
+    with pytest.raises(HTTPException) as error:
         await get_worker_session(session.id, FakeDb((session, project)))
 
     assert getattr(error.value, "status_code", None) == 409
