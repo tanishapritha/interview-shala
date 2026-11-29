@@ -16,6 +16,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.models.enums import SessionStatus
 from app.models.intelligence import SessionTranscriptSegment
+from app.models.plan import PreparationPlan
 from app.models.project import InterviewProject
 from app.models.session import PracticeSession
 
@@ -56,6 +57,10 @@ async def get_worker_session(session_id: UUID, db: WorkerDbSession) -> dict:
         select(PracticeSession, InterviewProject)
         .join(InterviewProject, InterviewProject.id == PracticeSession.project_id)
         .where(PracticeSession.id == session_id)
+        .options(
+            selectinload(PracticeSession.round),
+            selectinload(InterviewProject.plan).selectinload(PreparationPlan.rounds),
+        )
     )
     row = result.one_or_none()
     if row is None:
@@ -67,6 +72,21 @@ async def get_worker_session(session_id: UUID, db: WorkerDbSession) -> dict:
         select(func.coalesce(func.max(SessionTranscriptSegment.sequence_number), -1) + 1)
         .where(SessionTranscriptSegment.session_id == session_id)
     )
+
+    plan_rounds = project.plan.rounds if project.plan else []
+    interview_round = session.round or next(
+        (round_ for round_ in plan_rounds if round_.round_type == session.round_type),
+        None,
+    )
+    interview_plan = None
+    if interview_round is not None:
+        interview_plan = {
+            "name": interview_round.name,
+            "topics": list(interview_round.topics or []),
+            "question_count": interview_round.question_count,
+            "description": interview_round.description,
+        }
+
     return {
         "session_id": str(session.id),
         "project_id": str(project.id),
@@ -74,6 +94,7 @@ async def get_worker_session(session_id: UUID, db: WorkerDbSession) -> dict:
         "role": project.role,
         "job_description": project.job_description,
         "round_type": session.round_type,
+        "interview_plan": interview_plan,
         "status": session.status,
         "next_sequence": int(next_sequence or 0),
     }
