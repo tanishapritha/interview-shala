@@ -90,7 +90,9 @@ function RoomControls({
 
   async function endInterview() {
     try {
-      await room.disconnect();
+      if (connectionState === ConnectionState.Connected) {
+        await room.disconnect();
+      }
       await onEnd();
     } catch (cause) {
       setMicError(cause instanceof Error ? cause.message : 'Could not disconnect cleanly. Please try again.');
@@ -125,7 +127,7 @@ function RoomControls({
         <button className={isMicrophoneEnabled ? 'mic-button' : 'mic-button mic-button--muted'} type="button" onClick={() => void toggleMicrophone()} disabled={!connected} aria-pressed={isMicrophoneEnabled}>
           {isMicrophoneEnabled ? 'Mute microphone' : 'Unmute microphone'}
         </button>
-        <button className="end-interview-button" type="button" onClick={() => void endInterview()} disabled={ending || !connected}>
+        <button className="end-interview-button" type="button" onClick={() => void endInterview()} disabled={ending}>
           {ending ? 'Ending…' : 'End interview'}
         </button>
       </div>

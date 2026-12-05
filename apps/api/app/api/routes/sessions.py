@@ -87,6 +87,23 @@ async def create_session(
     return session_to_response(session)
 
 
+@router.get("/{session_id}/transcript-status")
+async def get_transcript_status(
+    session_id: UUID,
+    db: DbSession,
+    auth: RequireIdentity,
+) -> dict:
+    """Expose whether the trusted voice worker has drained its transcript queue."""
+    await get_owned_session(db, auth, session_id)
+    finalized = await db.scalar(
+        select(SessionEvent.id).where(
+            SessionEvent.session_id == session_id,
+            SessionEvent.event_type == "worker.transcript_finalized",
+        ).limit(1)
+    )
+    return {"workerFinalized": finalized is not None}
+
+
 @router.get("/{session_id}", response_model=PracticeSessionResponse)
 async def get_session(
     session_id: UUID,
@@ -222,6 +239,19 @@ async def complete_session(
     session = await get_owned_session(db, auth, session_id)
     if session.status == SessionStatus.COMPLETED:
         return session_to_response(session)
+
+    if session.livekit_room_name:
+        transcript_finalized = await db.scalar(
+            select(SessionEvent.id).where(
+                SessionEvent.session_id == session_id,
+                SessionEvent.event_type == "worker.transcript_finalized",
+            ).limit(1)
+        )
+        if transcript_finalized is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The voice worker has not finished saving the transcript yet. Please retry.",
+            )
 
     evaluation = evaluate_session(round_type=session.round_type, payload=body)
     transcript_result = await db.execute(

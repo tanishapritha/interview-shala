@@ -19,7 +19,7 @@ from app.models.enums import SessionStatus
 from app.models.intelligence import SessionTranscriptSegment
 from app.models.plan import PreparationPlan
 from app.models.project import InterviewProject
-from app.models.session import PracticeSession
+from app.models.session import PracticeSession, SessionEvent
 
 router = APIRouter(prefix="/internal/worker", tags=["internal-worker"])
 
@@ -99,6 +99,41 @@ async def get_worker_session(session_id: UUID, db: WorkerDbSession) -> dict:
         "status": session.status,
         "next_sequence": int(next_sequence or 0),
     }
+
+
+@router.post(
+    "/sessions/{session_id}/transcript-finalized",
+    dependencies=[Depends(require_worker_secret)],
+)
+async def finalize_worker_transcript(
+    session_id: UUID,
+    db: WorkerDbSession,
+) -> dict:
+    """Record that the trusted worker has drained its transcript queue."""
+    session = await db.scalar(
+        select(PracticeSession).where(PracticeSession.id == session_id)
+    )
+    if session is None:
+        raise HTTPException(status_code=404, detail="Practice session not found")
+    if session.status in {SessionStatus.COMPLETED, SessionStatus.FAILED}:
+        raise HTTPException(status_code=409, detail="Practice session is no longer active")
+
+    finalized = await db.scalar(
+        select(SessionEvent.id).where(
+            SessionEvent.session_id == session_id,
+            SessionEvent.event_type == "worker.transcript_finalized",
+        ).limit(1)
+    )
+    if finalized is None:
+        db.add(
+            SessionEvent(
+                session_id=session_id,
+                event_type="worker.transcript_finalized",
+                payload={"source": "livekit_worker"},
+            )
+        )
+        await db.flush()
+    return {"finalized": True}
 
 
 @router.post(
