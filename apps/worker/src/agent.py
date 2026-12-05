@@ -133,9 +133,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             await api.aclose()
 
     try:
-        # Connect the job to its LiveKit room before loading the interview and
-        # starting AgentSession. Worker registration alone does not join a room.
-        await ctx.connect()
+        # AgentSession.start() manages the LiveKit room connection for this worker.
         context = await api.get_session(session_id)
         writer = TranscriptWriter(
             api,
