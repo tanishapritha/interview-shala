@@ -56,5 +56,11 @@ class InterviewShalaAPI:
                     raise
                 await asyncio.sleep(0.25 * (2**attempt))
 
+    async def mark_transcript_finalized(self, session_id: UUID) -> None:
+        response = await self._client.post(
+            f"/api/v1/internal/worker/sessions/{session_id}/transcript-finalized"
+        )
+        response.raise_for_status()
+
     async def aclose(self) -> None:
         await self._client.aclose()
