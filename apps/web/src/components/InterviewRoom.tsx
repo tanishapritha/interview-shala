@@ -90,7 +90,9 @@ function RoomControls({
 
   async function endInterview() {
     try {
-      await room.disconnect();
+      if (connectionState === ConnectionState.Connected) {
+        await room.disconnect();
+      }
       await onEnd();
     } catch (cause) {
       setMicError(cause instanceof Error ? cause.message : 'Could not disconnect cleanly. Please try again.');
