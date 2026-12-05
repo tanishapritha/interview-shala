@@ -108,6 +108,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
     )
     writer: TranscriptWriter | None = None
     cleanup_started = False
+    session_started = False
 
     async def cleanup() -> None:
         nonlocal cleanup_started
@@ -117,6 +118,12 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         try:
             if writer is not None:
                 await writer.close()
+                if session_started:
+                    await api.mark_transcript_finalized(session_id)
+                    logger.info(
+                        "Transcript finalized",
+                        extra={"session_id": str(session_id)},
+                    )
         except Exception:
             logger.exception(
                 "Transcript queue did not drain cleanly",
@@ -126,6 +133,9 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             await api.aclose()
 
     try:
+        # Connect the job to its LiveKit room before loading the interview and
+        # starting AgentSession. Worker registration alone does not join a room.
+        await ctx.connect()
         context = await api.get_session(session_id)
         writer = TranscriptWriter(
             api,
@@ -238,6 +248,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             room=ctx.room,
             agent=Agent(instructions=build_instructions(context)),
         )
+        session_started = True
         await session.generate_reply(
             instructions=(
                 "Greet the candidate, explain that this is a practice interview, "
