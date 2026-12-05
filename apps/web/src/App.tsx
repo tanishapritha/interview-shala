@@ -15,6 +15,7 @@ import {
   getLiveKitToken,
   migrateAnonymousSession,
   quickStart,
+  waitForTranscriptFinalization,
 } from '@/services/projects';
 import { useSessionStore } from '@/stores/sessionStore';
 import type { LiveKitTokenResponse, PreparationPlan, PreparationRound } from '@/types';
@@ -169,6 +170,7 @@ function AuthenticatedApp() {
     if (!activeRoom) return;
     const token = await getToken();
     if (!token) throw new Error('Your sign-in session expired. Please sign in again.');
+    await waitForTranscriptFinalization(activeRoom.sessionId, token);
     await completeSession(
       activeRoom.sessionId,
       { durationSeconds, questionsCompleted: 0 },
