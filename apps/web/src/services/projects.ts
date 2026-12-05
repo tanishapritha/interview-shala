@@ -83,6 +83,25 @@ export async function getLiveKitToken(sessionId: string, anonymousId: string | n
   });
 }
 
+export async function waitForTranscriptFinalization(
+  sessionId: string,
+  token: string,
+  timeoutMs = 30_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const status = await apiFetch<{ workerFinalized: boolean }>(
+      `/api/v1/sessions/${sessionId}/transcript-status`,
+      { token },
+    );
+    if (status.workerFinalized) return;
+    await new Promise((resolve) => window.setTimeout(resolve, 500));
+  }
+  throw new Error(
+    'The voice worker is still saving the transcript. Your session has not been completed. Please retry in a moment.',
+  );
+}
+
 export async function completeSession(
   sessionId: string,
   payload: { durationSeconds: number; questionsCompleted?: number },
